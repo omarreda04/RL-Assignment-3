@@ -1,0 +1,6 @@
+numpy
+matplotlib
+gymnasium
+pygame
+imageio
+moviepy
