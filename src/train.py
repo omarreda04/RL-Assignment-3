@@ -56,6 +56,8 @@ def main():
     )
 
     episode_rewards = []
+    best_avg = -float("inf")
+    os.makedirs("models", exist_ok=True)
     for ep in range(args.episodes):
         state, _ = env.reset(seed=args.seed if ep == 0 else None)
         total_reward, steps, losses = 0.0, 0, []
@@ -80,6 +82,11 @@ def main():
         agent.decay_epsilon()
         episode_rewards.append(total_reward)
         avg100 = float(np.mean(episode_rewards[-100:]))
+
+        if len(episode_rewards) >= 100 and avg100 > best_avg:
+            best_avg = avg100
+            agent.save(f"models/{run_name}_best.pt")
+            wandb.run.summary["best_avg_reward_100"] = best_avg
 
         wandb.log(
             {
