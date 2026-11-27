@@ -1,6 +1,6 @@
 numpy
 matplotlib
-gymnasium
-pygame
-imageio
+torch
+gymnasium[classic-control]
+wandb
 moviepy
