@@ -1,0 +1,105 @@
+import argparse
+import os
+import random
+
+import gymnasium as gym
+import numpy as np
+import torch
+import wandb
+
+from src.agent import DQNAgent
+
+DEFAULT_EPISODES = {"CartPole-v1": 500, "Acrobot-v1": 300, "MountainCar-v0": 1000}
+
+
+def parse_args():
+    p = argparse.ArgumentParser()
+    p.add_argument("--env", default="CartPole-v1", choices=list(DEFAULT_EPISODES))
+    p.add_argument("--algo", default="dqn", choices=["dqn", "ddqn"])
+    p.add_argument("--episodes", type=int, default=None)
+    p.add_argument("--gamma", type=float, default=0.99)
+    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--eps-decay", type=float, default=0.995)
+    p.add_argument("--memory-size", type=int, default=10000)
+    p.add_argument("--batch-size", type=int, default=64)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--tag", default="", help="suffix for run/model name")
+    p.add_argument("--project", default="rl-assignment-3")
+    return p.parse_args()
+
+
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def main():
+    args = parse_args()
+    if args.episodes is None:
+        args.episodes = DEFAULT_EPISODES[args.env]
+    set_seed(args.seed)
+
+    run_name = f"{args.algo}_{args.env}" + (f"_{args.tag}" if args.tag else "")
+    wandb.init(project=args.project, name=run_name, group=args.env, config=vars(args))
+
+    env = gym.make(args.env)
+    agent = DQNAgent(
+        state_dim=env.observation_space.shape[0],
+        action_dim=env.action_space.n,
+        double=(args.algo == "ddqn"),
+        gamma=args.gamma,
+        lr=args.lr,
+        eps_decay=args.eps_decay,
+        memory_size=args.memory_size,
+        batch_size=args.batch_size,
+    )
+
+    episode_rewards = []
+    for ep in range(args.episodes):
+        state, _ = env.reset(seed=args.seed if ep == 0 else None)
+        total_reward, steps, losses = 0.0, 0, []
+        done = False
+
+        while not done:
+            action = agent.select_action(state)
+            next_state, reward, terminated, truncated, _ = env.step(action)
+
+            # Only a real termination cuts off the future; a time-limit truncation does not.
+            agent.memory.push(state, action, reward, next_state, float(terminated))
+
+            loss = agent.learn()
+            if loss is not None:
+                losses.append(loss)
+
+            state = next_state
+            total_reward += reward
+            steps += 1
+            done = terminated or truncated
+
+        agent.decay_epsilon()
+        episode_rewards.append(total_reward)
+        avg100 = float(np.mean(episode_rewards[-100:]))
+
+        wandb.log(
+            {
+                "episode_reward": total_reward,
+                "episode_length": steps,
+                "avg_reward_100": avg100,
+                "epsilon": agent.epsilon,
+                "loss": float(np.mean(losses)) if losses else 0.0,
+            },
+            step=ep,
+        )
+        if (ep + 1) % 10 == 0:
+            print(f"[{run_name}] ep {ep + 1}/{args.episodes} "
+                  f"reward {total_reward:.1f} avg100 {avg100:.1f} eps {agent.epsilon:.3f}")
+
+    os.makedirs("models", exist_ok=True)
+    agent.save(f"models/{run_name}.pt")
+    env.close()
+    wandb.finish()
+
+
+if __name__ == "__main__":
+    main()
