@@ -1,6 +1,7 @@
 import argparse
 import os
 import random
+import time
 
 import gymnasium as gym
 import numpy as np
@@ -22,6 +23,9 @@ def parse_args():
     p.add_argument("--eps-decay", type=float, default=0.995)
     p.add_argument("--memory-size", type=int, default=10000)
     p.add_argument("--batch-size", type=int, default=64)
+    p.add_argument("--eps-end", type=float, default=0.05)
+    p.add_argument("--tau", type=float, default=0.005)
+    p.add_argument("--hidden", type=int, default=128)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--tag", default="", help="suffix for run/model name")
     p.add_argument("--project", default="rl-assignment-3")
@@ -53,8 +57,12 @@ def main():
         eps_decay=args.eps_decay,
         memory_size=args.memory_size,
         batch_size=args.batch_size,
+        eps_end=args.eps_end,
+        tau=args.tau,
+        hidden=args.hidden,
     )
 
+    start_time = time.time()
     episode_rewards = []
     best_avg = -float("inf")
     os.makedirs("models", exist_ok=True)
@@ -88,21 +96,23 @@ def main():
             agent.save(f"models/{run_name}_best.pt")
             wandb.run.summary["best_avg_reward_100"] = best_avg
 
-        wandb.log(
-            {
-                "episode_reward": total_reward,
-                "episode_length": steps,
-                "avg_reward_100": avg100,
-                "epsilon": agent.epsilon,
-                "loss": float(np.mean(losses)) if losses else 0.0,
-            },
-            step=ep,
-        )
+        metrics = {
+            "episode_reward": total_reward,
+            "episode_length": steps,
+            "avg_reward_100": avg100,
+            "epsilon": agent.epsilon,
+            "elapsed_sec": time.time() - start_time,
+        }
+        if losses:  # no loss before the replay memory holds one batch
+            metrics["loss"] = float(np.mean(losses))
+        wandb.log(metrics, step=ep)
         if (ep + 1) % 10 == 0:
             print(f"[{run_name}] ep {ep + 1}/{args.episodes} "
                   f"reward {total_reward:.1f} avg100 {avg100:.1f} eps {agent.epsilon:.3f}")
 
-    os.makedirs("models", exist_ok=True)
+    train_time = time.time() - start_time
+    wandb.run.summary["train_time_sec"] = train_time
+    print(f"[{run_name}] training time {train_time:.1f}s")
     agent.save(f"models/{run_name}.pt")
     env.close()
     wandb.finish()

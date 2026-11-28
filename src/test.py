@@ -20,6 +20,8 @@ def parse_args():
     p.add_argument("--tag", default="", help="same tag used when training")
     p.add_argument("--best", action="store_true",
                    help="load the best checkpoint instead of the last one")
+    p.add_argument("--video", type=int, default=0, metavar="N",
+                   help="record the first N test episodes to videos/ (0 = no video)")
     p.add_argument("--project", default="rl-assignment-3")
     return p.parse_args()
 
@@ -32,11 +34,19 @@ def main():
     wandb.init(project=args.project, name=f"test_{run_name}", group=args.env,
                job_type="test", config=vars(args))
 
-    env = gym.make(args.env)
+    env = gym.make(args.env, render_mode="rgb_array" if args.video else None)
+    if args.video:
+        env = gym.wrappers.RecordVideo(
+            env, video_folder="videos", name_prefix=run_name,
+            episode_trigger=lambda e: e < args.video,
+        )
+
+    _, hidden = DQNAgent.read_checkpoint(model_path)
     agent = DQNAgent(
         state_dim=env.observation_space.shape[0],
         action_dim=env.action_space.n,
         double=(args.algo == "ddqn"),
+        hidden=hidden,
     )
     agent.load(model_path)
 
@@ -57,6 +67,7 @@ def main():
     durations, rewards = np.array(durations), np.array(rewards)
     summary = {
         "env": args.env, "algo": args.algo, "episodes": args.episodes,
+        "checkpoint": "best" if args.best else "last",
         "duration_mean": float(durations.mean()), "duration_std": float(durations.std()),
         "duration_min": int(durations.min()), "duration_max": int(durations.max()),
         "reward_mean": float(rewards.mean()),

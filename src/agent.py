@@ -23,9 +23,11 @@ class DQNAgent:
         memory_size=10000,   # replay memory size
         batch_size=64,       # learning batch size
         tau=0.005,           # soft target update rate
+        hidden=128,          # width of the two hidden layers
     ):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.action_dim = action_dim
+        self.hidden = hidden
         self.double = double
         self.gamma = gamma
         self.epsilon = eps_start
@@ -34,8 +36,8 @@ class DQNAgent:
         self.batch_size = batch_size
         self.tau = tau
 
-        self.policy_net = QNetwork(state_dim, action_dim).to(self.device)
-        self.target_net = QNetwork(state_dim, action_dim).to(self.device)
+        self.policy_net = QNetwork(state_dim, action_dim, hidden).to(self.device)
+        self.target_net = QNetwork(state_dim, action_dim, hidden).to(self.device)
         self.target_net.load_state_dict(self.policy_net.state_dict())
 
         self.optimizer = optim.AdamW(self.policy_net.parameters(), lr=lr)
@@ -90,8 +92,18 @@ class DQNAgent:
             tp.data.copy_(self.tau * pp.data + (1 - self.tau) * tp.data)
 
     def save(self, path):
-        torch.save(self.policy_net.state_dict(), path)
+        # Store the network width with the weights so test.py can rebuild the same net.
+        torch.save({"state_dict": self.policy_net.state_dict(), "hidden": self.hidden}, path)
+
+    @staticmethod
+    def read_checkpoint(path):
+        """Returns (state_dict, hidden). Older checkpoints hold only weights (hidden=128)."""
+        ckpt = torch.load(path, map_location="cpu")
+        if "state_dict" in ckpt:
+            return ckpt["state_dict"], ckpt["hidden"]
+        return ckpt, 128
 
     def load(self, path):
-        self.policy_net.load_state_dict(torch.load(path, map_location=self.device))
+        state_dict, _ = self.read_checkpoint(path)
+        self.policy_net.load_state_dict(state_dict)
         self.target_net.load_state_dict(self.policy_net.state_dict())
