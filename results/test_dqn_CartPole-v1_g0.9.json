@@ -1,0 +1,11 @@
+{
+  "env": "CartPole-v1",
+  "algo": "dqn",
+  "episodes": 100,
+  "checkpoint": "best",
+  "duration_mean": 90.35,
+  "duration_std": 2.5273503912200224,
+  "duration_min": 85,
+  "duration_max": 97,
+  "reward_mean": 90.35
+}
