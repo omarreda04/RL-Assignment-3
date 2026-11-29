@@ -1,0 +1,11 @@
+{
+  "env": "Acrobot-v1",
+  "algo": "dqn",
+  "episodes": 100,
+  "checkpoint": "best",
+  "duration_mean": 83.84,
+  "duration_std": 11.053252914866285,
+  "duration_min": 58,
+  "duration_max": 126,
+  "reward_mean": -82.84
+}
