@@ -122,4 +122,7 @@ Full results, hyperparameter experiments and answers to the assignment questions
 
 ## Weights & Biases
 
-All runs are in the team project `omarreda-cairo-university/rl-assignment-3`. Training runs log per episode: `episode_reward`, `episode_length`, `avg_reward_100`, `epsilon`, `loss`, `elapsed_sec`, and `train_time_sec` at the end. Test runs (`test_<run>`) log each test episode's duration plus the summary statistics.
+All runs are in the team project `omarreda-cairo-university/rl-assignment-3`:
+https://forge.coreweave.com/wandb/omarreda-cairo-university/rl-assignment-3
+
+Training runs log per episode: `episode_reward`, `episode_length`, `avg_reward_100`, `epsilon`, `loss`, `elapsed_sec`, and `train_time_sec` at the end. Test runs (`test_<run>`) log each test episode's duration plus the summary statistics.
