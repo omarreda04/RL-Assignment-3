@@ -26,6 +26,8 @@ def parse_args():
     p.add_argument("--eps-end", type=float, default=0.05)
     p.add_argument("--tau", type=float, default=0.005)
     p.add_argument("--hidden", type=int, default=128)
+    p.add_argument("--shaping", type=float, default=0.0,
+                   help="MountainCar only: velocity reward-shaping scale (0 = off)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--tag", default="", help="suffix for run/model name")
     p.add_argument("--project", default="rl-assignment-3")
@@ -42,6 +44,8 @@ def main():
     args = parse_args()
     if args.episodes is None:
         args.episodes = DEFAULT_EPISODES[args.env]
+    if args.shaping and args.env != "MountainCar-v0":
+        raise SystemExit("--shaping is only defined for MountainCar-v0")
     set_seed(args.seed)
 
     run_name = f"{args.algo}_{args.env}" + (f"_{args.tag}" if args.tag else "")
@@ -75,8 +79,16 @@ def main():
             action = agent.select_action(state)
             next_state, reward, terminated, truncated, _ = env.step(action)
 
+            # Potential-based shaping, phi(s) = scale * |velocity|: rewards building speed
+            # (rocking back and forth) without changing which policy is optimal.
+            # Only the agent sees it; episode_reward below stays the true env reward.
+            train_reward = reward
+            if args.shaping:
+                next_phi = 0.0 if terminated else abs(next_state[1])
+                train_reward += args.shaping * (args.gamma * next_phi - abs(state[1]))
+
             # Only a real termination cuts off the future; a time-limit truncation does not.
-            agent.memory.push(state, action, reward, next_state, float(terminated))
+            agent.memory.push(state, action, train_reward, next_state, float(terminated))
 
             loss = agent.learn()
             if loss is not None:

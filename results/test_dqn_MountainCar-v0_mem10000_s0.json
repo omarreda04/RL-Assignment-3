@@ -1,0 +1,11 @@
+{
+  "env": "MountainCar-v0",
+  "algo": "dqn",
+  "episodes": 100,
+  "checkpoint": "best",
+  "duration_mean": 98.27,
+  "duration_std": 8.803243720356718,
+  "duration_min": 83,
+  "duration_max": 105,
+  "reward_mean": -98.27
+}
